@@ -1,0 +1,161 @@
+name: debug-apk-lagfix
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: dfe9012b1068226955a459b3583191b6bd3738dd
+      - name: Apply the cursor lag patch
+        run: |
+          base64 -d > "$RUNNER_TEMP/lagfix.patch" <<'PATCH_END'
+          RnJvbSAyZTkyNzdjMWExNDNhMDc1NTdhNzY5YjkzYjc1NWIwMzE5Y2IwMTg5IE1vbiBTZXAgMTcg
+          MDA6MDA6MDAgMjAwMQpGcm9tOiBrcml0IDxrcml0QGxvY2FsPgpEYXRlOiBGcmksIDEgSmFuIDIw
+          MjcgMTc6Mzg6MzAgLTA2MDAKU3ViamVjdDogW1BBVENIXSBmaXg6IGN1cnNvciBsYWcsIG5vIG5l
+          dHdvcmsgaW50ZXJmYWNlIHNjYW4gb3IgbG9nZ2luZyBwZXIKIHBhY2tldCwgbWFpbiB0aHJlYWQg
+          a2VlcHMgb25seSB0aGUgbmV3ZXN0IHBvc2l0aW9uCgotLS0KIC4uLi9qYXZhL2NvbS9ndG0vdnBv
+          aW50ZXIvUG9pbnRlclNlcnZpY2Uua3QgICB8IDUyICsrKysrKysrKysrKy0tLS0tLS0KIDEgZmls
+          ZSBjaGFuZ2VkLCAzMiBpbnNlcnRpb25zKCspLCAyMCBkZWxldGlvbnMoLSkKCmRpZmYgLS1naXQg
+          YS9hcHAvc3JjL21haW4vamF2YS9jb20vZ3RtL3Zwb2ludGVyL1BvaW50ZXJTZXJ2aWNlLmt0IGIv
+          YXBwL3NyYy9tYWluL2phdmEvY29tL2d0bS92cG9pbnRlci9Qb2ludGVyU2VydmljZS5rdAppbmRl
+          eCBmNjA0YWNhLi5mZGQ4NTdiIDEwMDY0NAotLS0gYS9hcHAvc3JjL21haW4vamF2YS9jb20vZ3Rt
+          L3Zwb2ludGVyL1BvaW50ZXJTZXJ2aWNlLmt0CisrKyBiL2FwcC9zcmMvbWFpbi9qYXZhL2NvbS9n
+          dG0vdnBvaW50ZXIvUG9pbnRlclNlcnZpY2Uua3QKQEAgLTkyLDYgKzkyLDMzIEBAIGNsYXNzIFBv
+          aW50ZXJTZXJ2aWNlIDogU2VydmljZSgpIHsKICAgICAvLyDov5nkupvpm4blkIjlnKjlpJrkuKrm
+          jqXmlLYv5Y+R6YCB5Y2P56iL5LmL6Ze05YWx5Lqr77yIYWRkIOS4jiBmb3JFYWNoL3JlbW92ZSDl
+          ubblj5HvvInvvIwKICAgICAvLyDkvb/nlKjnur/nqIvlronlhajnmoTlubblj5Hpm4blkIjvvIzp
+          gb/lhY0gQ29uY3VycmVudE1vZGlmaWNhdGlvbkV4Y2VwdGlvbiDkuI7mlbDmja7nq57kuonjgIIK
+          ICAgICBwcml2YXRlIHZhbCBjbGllbnRzID0gQ29uY3VycmVudEhhc2hNYXAubmV3S2V5U2V0PENs
+          aWVudEluZm8+KCkKKworICAgIC8vIOavj+S4quWMhemDveaemuS4vue9keWNoeW5tuWGmeaXpeW/
+          l+S8muWcqOa4uOaIj+WKoOi9veaXtuaLluWeruWFieagh++8muacrOWcsOWcsOWdgOaMiei/nOer
+          r+e8k+WtmCA1IOenku+8jAorICAgIC8vIOS4u+e6v+eoi+WPquS/neeVmeacgOaWsOS4gOS4quS9
+          jee9ru+8iOaXp+eahOS9jee9ruebtOaOpeS4ouW8g++8ie+8jOS4jeWGjeavj+WMheaOkuS4gOas
+          oSB1cGRhdGVWaWV3TGF5b3V044CCCisgICAgcHJpdmF0ZSBjbGFzcyBDYWNoZWRMb2NhbCh2YWwg
+          YXQ6IExvbmcsIHZhbCBhZGRyOiBJbmV0QWRkcmVzcz8pCisgICAgcHJpdmF0ZSB2YWwgbG9jYWxB
+          ZGRyQ2FjaGUgPSBDb25jdXJyZW50SGFzaE1hcDxJbmV0QWRkcmVzcywgQ2FjaGVkTG9jYWw+KCkK
+          KworICAgIHByaXZhdGUgZnVuIGZpbmRMb2NhbEFkZHJlc3NDYWNoZWQocmVtb3RlOiBJbmV0QWRk
+          cmVzcyk6IEluZXRBZGRyZXNzPyB7CisgICAgICAgIHZhbCBub3cgPSBTeXN0ZW1DbG9jay5lbGFw
+          c2VkUmVhbHRpbWUoKQorICAgICAgICB2YWwgaGl0ID0gbG9jYWxBZGRyQ2FjaGVbcmVtb3RlXQor
+          ICAgICAgICBpZiAoaGl0ICE9IG51bGwgJiYgbm93IC0gaGl0LmF0IDwgNTAwMCkgcmV0dXJuIGhp
+          dC5hZGRyCisgICAgICAgIHZhbCBhZGRyID0gZmluZExvY2FsQWRkcmVzc0ZvcihyZW1vdGUpCisg
+          ICAgICAgIGxvY2FsQWRkckNhY2hlW3JlbW90ZV0gPSBDYWNoZWRMb2NhbChub3csIGFkZHIpCisg
+          ICAgICAgIHJldHVybiBhZGRyCisgICAgfQorCisgICAgcHJpdmF0ZSBjbGFzcyBQb2ludGVyUGFj
+          a2V0KHZhbCB4OiBJbnQsIHZhbCB5OiBJbnQsIHZhbCBzaG93OiBJbnQsIHZhbCBkb3duOiBJbnQp
+          CisgICAgcHJpdmF0ZSB2YWwgcGVuZGluZ1BvaW50ZXIgPSBqYXZhLnV0aWwuY29uY3VycmVudC5h
+          dG9taWMuQXRvbWljUmVmZXJlbmNlPFBvaW50ZXJQYWNrZXQ/PihudWxsKQorICAgIHByaXZhdGUg
+          dmFsIG1haW5IYW5kbGVyID0gSGFuZGxlcihMb29wZXIuZ2V0TWFpbkxvb3BlcigpKQorICAgIHBy
+          aXZhdGUgdmFsIHBvaW50ZXJSdW5uYWJsZSA9IFJ1bm5hYmxlIHsKKyAgICAgICAgdmFsIHAgPSBw
+          ZW5kaW5nUG9pbnRlci5nZXRBbmRTZXQobnVsbCkKKyAgICAgICAgaWYgKHAgIT0gbnVsbCkgaGFu
+          ZGxlUG9pbnRlcihwLngsIHAueSwgcC5zaG93LCBwLmRvd24pCisgICAgfQorCisgICAgcHJpdmF0
+          ZSBmdW4gcG9zdFBvaW50ZXIoeDogSW50LCB5OiBJbnQsIHNob3c6IEludCwgZG93bjogSW50KSB7
+          CisgICAgICAgIHZhbCBvbGQgPSBwZW5kaW5nUG9pbnRlci5nZXRBbmRTZXQoUG9pbnRlclBhY2tl
+          dCh4LCB5LCBzaG93LCBkb3duKSkKKyAgICAgICAgaWYgKG9sZCA9PSBudWxsKSBtYWluSGFuZGxl
+          ci5wb3N0KHBvaW50ZXJSdW5uYWJsZSkKKyAgICB9CiAgICAgLy8g5oyJ5pys5ZywIElQIOe8k+Wt
+          mOeahOWPkemAgSBzb2NrZXTvvIzpgb/lhY3mr4/mrKHliJvlu7oKICAgICBwcml2YXRlIHZhbCBz
+          ZW5kU29ja2V0cyA9IENvbmN1cnJlbnRIYXNoTWFwPEluZXRBZGRyZXNzLCBEYXRhZ3JhbVNvY2tl
+          dD4oKQogICAgIHByaXZhdGUgdmFsIHRjcENsaWVudHMgPSBDb25jdXJyZW50SGFzaE1hcC5uZXdL
+          ZXlTZXQ8T3V0cHV0U3RyZWFtPigpCkBAIC0zOTMsMjMgKzQyMCwxOCBAQCBjbGFzcyBQb2ludGVy
+          U2VydmljZSA6IFNlcnZpY2UoKSB7CiAgICAgICAgICAgICAgICAgdHJ5IHsKICAgICAgICAgICAg
+          ICAgICAgICAgdmFsIHBhY2tldCA9IERhdGFncmFtUGFja2V0KGJ1ZmZlciwgYnVmZmVyLnNpemUp
+          CiAgICAgICAgICAgICAgICAgICAgIHNvY2sucmVjZWl2ZShwYWNrZXQpCi0gICAgICAgICAgICAg
+          ICAgICAgIHZhbCBsb2NhbEFkZHIgPSBmaW5kTG9jYWxBZGRyZXNzRm9yKHBhY2tldC5hZGRyZXNz
+          KQorICAgICAgICAgICAgICAgICAgICB2YWwgbG9jYWxBZGRyID0gZmluZExvY2FsQWRkcmVzc0Nh
+          Y2hlZChwYWNrZXQuYWRkcmVzcykKICAgICAgICAgICAgICAgICAgICAgY2xpZW50cy5hZGQoQ2xp
+          ZW50SW5mbyhwYWNrZXQuYWRkcmVzcywgcGFja2V0LnBvcnQsIGxvY2FsQWRkcikpCiAgICAgICAg
+          ICAgICAgICAgICAgIHZhbCByYXdMZW4gPSBwYWNrZXQubGVuZ3RoCiAgICAgICAgICAgICAgICAg
+          ICAgIHZhbCBkYXRhID0gU3RyaW5nKHBhY2tldC5kYXRhLCAwLCByYXdMZW4pCi0gICAgICAgICAg
+          ICAgICAgICAgIGFuZHJvaWQudXRpbC5Mb2cuZCgiUG9pbnRlclNlcnZpY2UiLCAiVURQOjY1MzMg
+          cmVjdiBmcm9tICR7cGFja2V0LmFkZHJlc3MuaG9zdEFkZHJlc3N9OiR7cGFja2V0LnBvcnR9IGxv
+          Y2FsQWRkcj0ke2xvY2FsQWRkcj8uaG9zdEFkZHJlc3N9IHJhd0xlbj0kcmF3TGVuIGRhdGE9XCIk
+          ZGF0YVwiIikKICAgICAgICAgICAgICAgICAgICAgdmFsIHZhbHVlcyA9IGRhdGEudHJpbSgpLnNw
+          bGl0KCIsIikubWFwIHsgaXQudHJpbSgpIH0KICAgICAgICAgICAgICAgICAgICAgaWYgKHZhbHVl
+          cy5zaXplID09IDUpIHsKICAgICAgICAgICAgICAgICAgICAgICAgIHZhbCBhYnNfeCA9IHZhbHVl
+          c1swXS50b0ludCgpCiAgICAgICAgICAgICAgICAgICAgICAgICB2YWwgYWJzX3kgPSB2YWx1ZXNb
+          MV0udG9JbnQoKQogICAgICAgICAgICAgICAgICAgICAgICAgdmFsIHNob3dfaW50ID0gdmFsdWVz
+          WzJdLnRvSW50KCkKICAgICAgICAgICAgICAgICAgICAgICAgIHZhbCBkb3duaW5nX2ludCA9IHZh
+          bHVlc1szXS50b0ludCgpCi0gICAgICAgICAgICAgICAgICAgICAgICBhbmRyb2lkLnV0aWwuTG9n
+          LmQoIlBvaW50ZXJTZXJ2aWNlIiwgIlVEUDo2NTMzIHBhcnNlZCB4PSRhYnNfeCB5PSRhYnNfeSBz
+          aG93PSRzaG93X2ludCBkb3duPSRkb3duaW5nX2ludCIpCiAKLSAgICAgICAgICAgICAgICAgICAg
+          ICAgIEhhbmRsZXIoTG9vcGVyLmdldE1haW5Mb29wZXIoKSkucG9zdCB7Ci0gICAgICAgICAgICAg
+          ICAgICAgICAgICAgICAgaGFuZGxlUG9pbnRlcihhYnNfeCwgYWJzX3ksIHNob3dfaW50LCBkb3du
+          aW5nX2ludCkKLSAgICAgICAgICAgICAgICAgICAgICAgIH0KLSAgICAgICAgICAgICAgICAgICAg
+          ICAgIGNsaWVudHMuYWRkKENsaWVudEluZm8ocGFja2V0LmFkZHJlc3MsIHBhY2tldC5wb3J0LCBs
+          b2NhbEFkZHIpKQorICAgICAgICAgICAgICAgICAgICAgICAgcG9zdFBvaW50ZXIoYWJzX3gsIGFi
+          c195LCBzaG93X2ludCwgZG93bmluZ19pbnQpCiAgICAgICAgICAgICAgICAgICAgIH0gZWxzZSB7
+          CiAgICAgICAgICAgICAgICAgICAgICAgICBhbmRyb2lkLnV0aWwuTG9nLncoIlBvaW50ZXJTZXJ2
+          aWNlIiwgIlVEUDo2NTMzIGJhZCBmb3JtYXQ6IGV4cGVjdGVkIDUgZmllbGRzLCBnb3QgJHt2YWx1
+          ZXMuc2l6ZX0iKQogICAgICAgICAgICAgICAgICAgICB9CkBAIC00MzUsMTAgKzQ1Nyw4IEBAIGNs
+          YXNzIFBvaW50ZXJTZXJ2aWNlIDogU2VydmljZSgpIHsKICAgICAgICAgICAgICAgICB0cnkgewog
+          ICAgICAgICAgICAgICAgICAgICB2YWwgcGFja2V0ID0gRGF0YWdyYW1QYWNrZXQoYnVmZmVyLCBi
+          dWZmZXIuc2l6ZSkKICAgICAgICAgICAgICAgICAgICAgc29jay5yZWNlaXZlKHBhY2tldCkKLSAg
+          ICAgICAgICAgICAgICAgICAgdmFsIGxvY2FsQWRkciA9IGZpbmRMb2NhbEFkZHJlc3NGb3IocGFj
+          a2V0LmFkZHJlc3MpCisgICAgICAgICAgICAgICAgICAgIHZhbCBsb2NhbEFkZHIgPSBmaW5kTG9j
+          YWxBZGRyZXNzQ2FjaGVkKHBhY2tldC5hZGRyZXNzKQogICAgICAgICAgICAgICAgICAgICB2YWwg
+          cmF3TGVuID0gcGFja2V0Lmxlbmd0aAotICAgICAgICAgICAgICAgICAgICB2YWwgaGV4RHVtcCA9
+          IHBhY2tldC5kYXRhLnRha2UocmF3TGVuKS5qb2luVG9TdHJpbmcoIiAiKSB7ICIlMDJYIi5mb3Jt
+          YXQoaXQpIH0KLSAgICAgICAgICAgICAgICAgICAgYW5kcm9pZC51dGlsLkxvZy5kKCJQb2ludGVy
+          U2VydmljZSIsICJVRFA6NjUzNCByZWN2IGZyb20gJHtwYWNrZXQuYWRkcmVzcy5ob3N0QWRkcmVz
+          c306JHtwYWNrZXQucG9ydH0gbG9jYWxBZGRyPSR7bG9jYWxBZGRyPy5ob3N0QWRkcmVzc30gbGVu
+          PSRyYXdMZW4gaGV4PVskaGV4RHVtcF0iKQogICAgICAgICAgICAgICAgICAgICBpZiAocmF3TGVu
+          ID09IDkpIHsKICAgICAgICAgICAgICAgICAgICAgICAgIHZhbCBiYiA9IEJ5dGVCdWZmZXIud3Jh
+          cChwYWNrZXQuZGF0YSkub3JkZXIoQnl0ZU9yZGVyLkxJVFRMRV9FTkRJQU4pCiAgICAgICAgICAg
+          ICAgICAgICAgICAgICB2YWwgeCA9IGJiLmdldEludCgpCkBAIC00NDYsMTEgKzQ2Niw4IEBAIGNs
+          YXNzIFBvaW50ZXJTZXJ2aWNlIDogU2VydmljZSgpIHsKICAgICAgICAgICAgICAgICAgICAgICAg
+          IHZhbCBzdGF0ZSA9IGJiLmdldCgpLnRvSW50KCkgYW5kIDB4RkYKICAgICAgICAgICAgICAgICAg
+          ICAgICAgIHZhbCBzaG93ID0gc3RhdGUgYW5kIDB4MDEKICAgICAgICAgICAgICAgICAgICAgICAg
+          IHZhbCBkb3duID0gKHN0YXRlIHNociAxKSBhbmQgMHgwMQotICAgICAgICAgICAgICAgICAgICAg
+          ICAgYW5kcm9pZC51dGlsLkxvZy5kKCJQb2ludGVyU2VydmljZSIsICJVRFA6NjUzNCBwYXJzZWQg
+          eD0keCB5PSR5IHN0YXRlPTB4JTAyWCBzaG93PSRzaG93IGRvd249JGRvd24iLmZvcm1hdChzdGF0
+          ZSkpCiAKLSAgICAgICAgICAgICAgICAgICAgICAgIEhhbmRsZXIoTG9vcGVyLmdldE1haW5Mb29w
+          ZXIoKSkucG9zdCB7Ci0gICAgICAgICAgICAgICAgICAgICAgICAgICAgaGFuZGxlUG9pbnRlcih4
+          LCB5LCBzaG93LCBkb3duKQotICAgICAgICAgICAgICAgICAgICAgICAgfQorICAgICAgICAgICAg
+          ICAgICAgICAgICAgcG9zdFBvaW50ZXIoeCwgeSwgc2hvdywgZG93bikKICAgICAgICAgICAgICAg
+          ICAgICAgICAgIGNsaWVudHMuYWRkKENsaWVudEluZm8ocGFja2V0LmFkZHJlc3MsIHBhY2tldC5w
+          b3J0LCBsb2NhbEFkZHIpKQogICAgICAgICAgICAgICAgICAgICB9IGVsc2UgewogICAgICAgICAg
+          ICAgICAgICAgICAgICAgYW5kcm9pZC51dGlsLkxvZy53KCJQb2ludGVyU2VydmljZSIsICJVRFA6
+          NjUzNCBiYWQgbGVuZ3RoOiBleHBlY3RlZCA5LCBnb3QgJHJhd0xlbiIpCkBAIC01MzcsMTIgKzU1
+          NCw4IEBAIGNsYXNzIFBvaW50ZXJTZXJ2aWNlIDogU2VydmljZSgpIHsKICAgICAgICAgICAgICAg
+          ICAgICAgICAgICAgICB2YWwgc3QgPSBiYi5nZXQoKS50b0ludCgpIGFuZCAweEZGCiAgICAgICAg
+          ICAgICAgICAgICAgICAgICAgICAgdmFsIHNob3cgPSBzdCBhbmQgMHgwMQogICAgICAgICAgICAg
+          ICAgICAgICAgICAgICAgIHZhbCBkb3duID0gKHN0IHNociAxKSBhbmQgMHgwMQotICAgICAgICAg
+          ICAgICAgICAgICAgICAgICAgIHZhbCBoZXhEdW1wID0gYm9keS5qb2luVG9TdHJpbmcoIiAiKSB7
+          ICIlMDJYIi5mb3JtYXQoaXQpIH0KLSAgICAgICAgICAgICAgICAgICAgICAgICAgICBhbmRyb2lk
+          LnV0aWwuTG9nLmQoIlBvaW50ZXJTZXJ2aWNlIiwgIlRDUDo2NTM1ICRyZW1vdGUgIyRwYWNrZXRD
+          b3VudCBoZXg9WyRoZXhEdW1wXSB4PSR4IHk9JHkgc3RhdGU9MHglMDJYIHNob3c9JHNob3cgZG93
+          bj0kZG93biIuZm9ybWF0KHN0KSkKIAotICAgICAgICAgICAgICAgICAgICAgICAgICAgIEhhbmRs
+          ZXIoTG9vcGVyLmdldE1haW5Mb29wZXIoKSkucG9zdCB7Ci0gICAgICAgICAgICAgICAgICAgICAg
+          ICAgICAgICAgIGhhbmRsZVBvaW50ZXIoeCwgeSwgc2hvdywgZG93bikKLSAgICAgICAgICAgICAg
+          ICAgICAgICAgICAgICB9CisgICAgICAgICAgICAgICAgICAgICAgICAgICAgcG9zdFBvaW50ZXIo
+          eCwgeSwgc2hvdywgZG93bikKICAgICAgICAgICAgICAgICAgICAgICAgIH0KICAgICAgICAgICAg
+          ICAgICAgICAgfQogICAgICAgICAgICAgICAgIH0KQEAgLTU3Nyw3ICs1OTAsNiBAQCBjbGFzcyBQ
+          b2ludGVyU2VydmljZSA6IFNlcnZpY2UoKSB7CiAgICAgfQogCiAgICAgcHJpdmF0ZSBmdW4gaGFu
+          ZGxlUG9pbnRlcihhYnNfeDogSW50LCBhYnNfeTogSW50LCBzaG93X2ludDogSW50LCBkb3duaW5n
+          X2ludDogSW50KSB7Ci0gICAgICAgIGFuZHJvaWQudXRpbC5Mb2cuZCgiUG9pbnRlclNlcnZpY2Ui
+          LCAiaGFuZGxlUG9pbnRlciB4PSRhYnNfeCB5PSRhYnNfeSBzaG93PSRzaG93X2ludCBkb3duPSRk
+          b3duaW5nX2ludCByZW5kZXJlcj0ke3JlbmRlcmVyPy5qYXZhQ2xhc3M/LnNpbXBsZU5hbWV9IikK
+          ICAgICAgICAgaWYgKHNob3dfaW50ID09IDEpIHsKICAgICAgICAgICAgIGlmICghaXNTaG93KSB7
+          CiAgICAgICAgICAgICAgICAgc2hvd1BvaW50ZXIoKQotLSAKMi40My4wCgo=
+          PATCH_END
+          git -c user.name=ci -c user.email=ci@example.com am "$RUNNER_TEMP/lagfix.patch"
+          git log --oneline -2
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - name: Build debug apk
+        run: gradle assembleDebug --no-daemon
+      - name: Check the apk
+        run: |
+          APK=$(find app/build/outputs/apk/debug -name '*.apk' | head -1)
+          echo "$APK"
+          sha256sum "$APK"
+          if unzip -l "$APK" | grep -q touch_forwarder; then echo "touch_forwarder found, refusing"; exit 1; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vPoint-lagfix-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
