@@ -92,6 +92,33 @@ class PointerService : Service() {
     // 这些集合在多个接收/发送协程之间共享（add 与 forEach/remove 并发），
     // 使用线程安全的并发集合，避免 ConcurrentModificationException 与数据竞争。
     private val clients = ConcurrentHashMap.newKeySet<ClientInfo>()
+
+    // 每个包都枚举网卡并写日志会在游戏加载时拖垮光标：本地地址按远端缓存 5 秒，
+    // 主线程只保留最新一个位置（旧的位置直接丢弃），不再每包排一次 updateViewLayout。
+    private class CachedLocal(val at: Long, val addr: InetAddress?)
+    private val localAddrCache = ConcurrentHashMap<InetAddress, CachedLocal>()
+
+    private fun findLocalAddressCached(remote: InetAddress): InetAddress? {
+        val now = SystemClock.elapsedRealtime()
+        val hit = localAddrCache[remote]
+        if (hit != null && now - hit.at < 5000) return hit.addr
+        val addr = findLocalAddressFor(remote)
+        localAddrCache[remote] = CachedLocal(now, addr)
+        return addr
+    }
+
+    private class PointerPacket(val x: Int, val y: Int, val show: Int, val down: Int)
+    private val pendingPointer = java.util.concurrent.atomic.AtomicReference<PointerPacket?>(null)
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val pointerRunnable = Runnable {
+        val p = pendingPointer.getAndSet(null)
+        if (p != null) handlePointer(p.x, p.y, p.show, p.down)
+    }
+
+    private fun postPointer(x: Int, y: Int, show: Int, down: Int) {
+        val old = pendingPointer.getAndSet(PointerPacket(x, y, show, down))
+        if (old == null) mainHandler.post(pointerRunnable)
+    }
     // 按本地 IP 缓存的发送 socket，避免每次创建
     private val sendSockets = ConcurrentHashMap<InetAddress, DatagramSocket>()
     private val tcpClients = ConcurrentHashMap.newKeySet<OutputStream>()
@@ -393,23 +420,18 @@ class PointerService : Service() {
                 try {
                     val packet = DatagramPacket(buffer, buffer.size)
                     sock.receive(packet)
-                    val localAddr = findLocalAddressFor(packet.address)
+                    val localAddr = findLocalAddressCached(packet.address)
                     clients.add(ClientInfo(packet.address, packet.port, localAddr))
                     val rawLen = packet.length
                     val data = String(packet.data, 0, rawLen)
-                    android.util.Log.d("PointerService", "UDP:6533 recv from ${packet.address.hostAddress}:${packet.port} localAddr=${localAddr?.hostAddress} rawLen=$rawLen data=\"$data\"")
                     val values = data.trim().split(",").map { it.trim() }
                     if (values.size == 5) {
                         val abs_x = values[0].toInt()
                         val abs_y = values[1].toInt()
                         val show_int = values[2].toInt()
                         val downing_int = values[3].toInt()
-                        android.util.Log.d("PointerService", "UDP:6533 parsed x=$abs_x y=$abs_y show=$show_int down=$downing_int")
 
-                        Handler(Looper.getMainLooper()).post {
-                            handlePointer(abs_x, abs_y, show_int, downing_int)
-                        }
-                        clients.add(ClientInfo(packet.address, packet.port, localAddr))
+                        postPointer(abs_x, abs_y, show_int, downing_int)
                     } else {
                         android.util.Log.w("PointerService", "UDP:6533 bad format: expected 5 fields, got ${values.size}")
                     }
@@ -435,10 +457,8 @@ class PointerService : Service() {
                 try {
                     val packet = DatagramPacket(buffer, buffer.size)
                     sock.receive(packet)
-                    val localAddr = findLocalAddressFor(packet.address)
+                    val localAddr = findLocalAddressCached(packet.address)
                     val rawLen = packet.length
-                    val hexDump = packet.data.take(rawLen).joinToString(" ") { "%02X".format(it) }
-                    android.util.Log.d("PointerService", "UDP:6534 recv from ${packet.address.hostAddress}:${packet.port} localAddr=${localAddr?.hostAddress} len=$rawLen hex=[$hexDump]")
                     if (rawLen == 9) {
                         val bb = ByteBuffer.wrap(packet.data).order(ByteOrder.LITTLE_ENDIAN)
                         val x = bb.getInt()
@@ -446,11 +466,8 @@ class PointerService : Service() {
                         val state = bb.get().toInt() and 0xFF
                         val show = state and 0x01
                         val down = (state shr 1) and 0x01
-                        android.util.Log.d("PointerService", "UDP:6534 parsed x=$x y=$y state=0x%02X show=$show down=$down".format(state))
 
-                        Handler(Looper.getMainLooper()).post {
-                            handlePointer(x, y, show, down)
-                        }
+                        postPointer(x, y, show, down)
                         clients.add(ClientInfo(packet.address, packet.port, localAddr))
                     } else {
                         android.util.Log.w("PointerService", "UDP:6534 bad length: expected 9, got $rawLen")
@@ -537,12 +554,8 @@ class PointerService : Service() {
                             val st = bb.get().toInt() and 0xFF
                             val show = st and 0x01
                             val down = (st shr 1) and 0x01
-                            val hexDump = body.joinToString(" ") { "%02X".format(it) }
-                            android.util.Log.d("PointerService", "TCP:6535 $remote #$packetCount hex=[$hexDump] x=$x y=$y state=0x%02X show=$show down=$down".format(st))
 
-                            Handler(Looper.getMainLooper()).post {
-                                handlePointer(x, y, show, down)
-                            }
+                            postPointer(x, y, show, down)
                         }
                     }
                 }
@@ -577,7 +590,6 @@ class PointerService : Service() {
     }
 
     private fun handlePointer(abs_x: Int, abs_y: Int, show_int: Int, downing_int: Int) {
-        android.util.Log.d("PointerService", "handlePointer x=$abs_x y=$abs_y show=$show_int down=$downing_int renderer=${renderer?.javaClass?.simpleName}")
         if (show_int == 1) {
             if (!isShow) {
                 showPointer()
