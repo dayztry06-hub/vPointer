@@ -132,11 +132,34 @@ class PointerService : Service() {
             if (applyMs > statMaxApplyMs) statMaxApplyMs = applyMs
             val nowMs = t0 / 1000000L
             if (nowMs - statLastLogMs >= 1000L) {
-                android.util.Log.i("VPTR", "rx=${statRx.getAndSet(0)} applied=$statApplied maxDelayMs=$statMaxDelayMs maxApplyMs=$statMaxApplyMs")
+                val statLine = "rx=${statRx.getAndSet(0)} applied=$statApplied maxDelayMs=$statMaxDelayMs maxApplyMs=$statMaxApplyMs"
+                android.util.Log.i("VPTR", statLine)
+                writeStatLine(statLine)
                 statApplied = 0
                 statMaxDelayMs = 0L
                 statMaxApplyMs = 0L
                 statLastLogMs = nowMs
+            }
+        }
+    }
+
+    // 同样的统计也写进文件（最近 40 行），logcat 被系统屏蔽时用 root 读：
+    // su -c "cat /data/media/0/Android/data/com.gtm.vpointer/files/vptr_stats.txt"
+    private val statLines = java.util.ArrayDeque<String>()
+
+    private fun writeStatLine(line: String) {
+        serviceScope.launch {
+            try {
+                val dir = getExternalFilesDir(null)
+                if (dir != null) {
+                    synchronized(statLines) {
+                        statLines.addLast(System.currentTimeMillis().toString() + " " + line)
+                        while (statLines.size > 40) statLines.removeFirst()
+                        java.io.File(dir, "vptr_stats.txt").writeText(statLines.joinToString("\n") + "\n")
+                    }
+                }
+            } catch (e: Exception) {
+                // statistics only, never let them break the cursor
             }
         }
     }
