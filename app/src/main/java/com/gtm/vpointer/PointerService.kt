@@ -194,6 +194,7 @@ class PointerService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        raiseCursorThreadPriority()
         displayManagerHelper = DisplayManagerHelper(this)
         solidCursor = CursorIconStore(this).isSolidCursorEnabled()
 
@@ -412,28 +413,77 @@ class PointerService : Service() {
         displayManager.registerDisplayListener(displayListener, Handler(Looper.getMainLooper()))
     }
 
+    // 光标线程的 CPU 优先级：主线程（移动窗口）和两个 UDP 接收线程抬到音频级，
+    // 游戏加载资源把所有核心占满时它们也不会排在队尾。
+    private fun raiseCursorThreadPriority() {
+        try {
+            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO)
+        } catch (e: Exception) {
+            // 优先级只是优化，失败不影响功能
+        }
+    }
+
+    // 文本包 "x,y,show,down,orientation" 直接从字节里解析 5 个整数，不生成 String / List。
+    // 格式不对返回 false。
+    private fun parsePointerText(b: ByteArray, len: Int, out: IntArray): Boolean {
+        var idx = 0
+        var i = 0
+        while (i < len) {
+            while (i < len && (b[i].toInt() == 32 || b[i].toInt() in 9..13)) i++
+            var neg = false
+            if (i < len && b[i].toInt() == 45) {
+                neg = true
+                i++
+            }
+            var v = 0L
+            var digits = 0
+            while (i < len) {
+                val c = b[i].toInt()
+                if (c < 48 || c > 57) break
+                v = v * 10 + (c - 48)
+                if (v > Int.MAX_VALUE) return false
+                digits++
+                i++
+            }
+            if (digits == 0 || idx >= 5) return false
+            out[idx++] = if (neg) -v.toInt() else v.toInt()
+            while (i < len && (b[i].toInt() == 32 || b[i].toInt() in 9..13)) i++
+            if (i < len) {
+                if (b[i].toInt() != 44) return false
+                i++
+                if (i >= len) return false
+            }
+        }
+        return idx == 5
+    }
+
     private fun startUdpReceiver() {
         val sock = socket ?: return
         serviceScope.launch {
+            raiseCursorThreadPriority()
             val buffer = ByteArray(1024)
+            val nums = IntArray(5)
+            // 每个包都 add 一次太浪费：地址端口没变、且 1 秒内刚加过就跳过
+            var lastAddr: InetAddress? = null
+            var lastPort = -1
+            var lastAddAt = 0L
+            val packet = DatagramPacket(buffer, buffer.size)
             while (true) {
                 try {
-                    val packet = DatagramPacket(buffer, buffer.size)
+                    packet.setLength(buffer.size)
                     sock.receive(packet)
-                    val localAddr = findLocalAddressCached(packet.address)
-                    clients.add(ClientInfo(packet.address, packet.port, localAddr))
-                    val rawLen = packet.length
-                    val data = String(packet.data, 0, rawLen)
-                    val values = data.trim().split(",").map { it.trim() }
-                    if (values.size == 5) {
-                        val abs_x = values[0].toInt()
-                        val abs_y = values[1].toInt()
-                        val show_int = values[2].toInt()
-                        val downing_int = values[3].toInt()
-
-                        postPointer(abs_x, abs_y, show_int, downing_int)
+                    val nowMs = SystemClock.elapsedRealtime()
+                    if (packet.address != lastAddr || packet.port != lastPort || nowMs - lastAddAt >= 1000L) {
+                        val localAddr = findLocalAddressCached(packet.address)
+                        clients.add(ClientInfo(packet.address, packet.port, localAddr))
+                        lastAddr = packet.address
+                        lastPort = packet.port
+                        lastAddAt = nowMs
+                    }
+                    if (parsePointerText(packet.data, packet.length, nums)) {
+                        postPointer(nums[0], nums[1], nums[2], nums[3])
                     } else {
-                        android.util.Log.w("PointerService", "UDP:6533 bad format: expected 5 fields, got ${values.size}")
+                        android.util.Log.w("PointerService", "UDP:6533 bad format: expected 5 integer fields")
                     }
                 } catch (e: Exception) {
                     // socket 被 onDestroy 关闭后 receive 会立即抛异常，
@@ -451,6 +501,7 @@ class PointerService : Service() {
     private fun startBinaryUdpReceiver() {
         val sock = socket6534 ?: return
         serviceScope.launch {
+            raiseCursorThreadPriority()
             // 使用大于协议长度的缓冲区，才能区分 9 字节合法包和超长数据报。
             val buffer = ByteArray(1024)
             while (true) {
