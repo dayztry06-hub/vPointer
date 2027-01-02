@@ -56,6 +56,10 @@ class PointerService : Service() {
         // 服务运行期间切换实验性实心光标模式（关闭触摸穿透 + 不透明）的热更新 action
         const val ACTION_UPDATE_SOLID_CURSOR = "com.gtm.vpointer.UPDATE_SOLID_CURSOR"
         const val EXTRA_SOLID_CURSOR = "solid_cursor"
+        const val ACTION_SET_FAST_OVERLAY = "com.gtm.vpointer.SET_FAST_OVERLAY"
+        const val EXTRA_FAST_OVERLAY = "fast"
+        // 全屏窗口的透明度压在 0.8 以下，Android 12+ 才不会把穿过它的触摸当成被遮挡而拦掉
+        private const val FULL_WINDOW_ALPHA = 0.79f
 
         // 光标窗口相对坐标的固定偏移，内外屏一致、始终生效：
         // 触摸点落在光标窗口之外，点击才能穿透到下方应用
@@ -76,6 +80,9 @@ class PointerService : Service() {
     // 实验性实心光标：只影响两件事——是否带 FLAG_NOT_TOUCHABLE、透明度 0.75/1。
     // 4px 窗口偏移与开关无关，内外屏始终保留。默认关闭，持久化在 CursorIconStore。
     private var solidCursor = false
+    // 快速模式（默认开）：窗口是一块不动的全屏层，光标用 translation 移动，移动时不再让
+    // WindowManager 重排窗口。可用 ACTION_SET_FAST_OVERLAY 现场切换，方便对比。
+    @Volatile private var fastOverlay = true
 
     // 延迟到 onCreate 创建，失败时可回滚
     private var socket: DatagramSocket? = null
@@ -132,7 +139,7 @@ class PointerService : Service() {
             if (applyMs > statMaxApplyMs) statMaxApplyMs = applyMs
             val nowMs = t0 / 1000000L
             if (nowMs - statLastLogMs >= 1000L) {
-                val statLine = "rx=${statRx.getAndSet(0)} applied=$statApplied maxDelayMs=$statMaxDelayMs maxApplyMs=$statMaxApplyMs"
+                val statLine = "rx=${statRx.getAndSet(0)} applied=$statApplied maxDelayMs=$statMaxDelayMs maxApplyMs=$statMaxApplyMs fast=$fastOverlay"
                 android.util.Log.i("VPTR", statLine)
                 writeStatLine(statLine)
                 statApplied = 0
@@ -320,6 +327,19 @@ class PointerService : Service() {
         // 光标图标热更新：仅刷新图片，不重建窗口、不触碰接收器
         if (intent?.action == ACTION_UPDATE_CURSOR_ICON) {
             renderer?.refreshIcon()
+            return START_STICKY
+        }
+
+        if (intent?.action == ACTION_SET_FAST_OVERLAY) {
+            val want = intent.getBooleanExtra(EXTRA_FAST_OVERLAY, fastOverlay)
+            android.util.Log.i("VPTR", "fast overlay $fastOverlay -> $want")
+            if (want != fastOverlay) {
+                fastOverlay = want
+                if (renderer != null) {
+                    removeExistingPointer()
+                    createFloatingPointer()
+                }
+            }
             return START_STICKY
         }
 
@@ -852,9 +872,23 @@ class PointerService : Service() {
         private val windowManager =
             context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
         private val imageView = createPointerImageView()
+        // 快速模式：窗口本身不动，光标 ImageView 用 translation 移动。每次移动只改 RenderNode 属性，
+        // 不走 WindowManager 的 relayout（AOSP 自己的光标实现也是为了避开这个昂贵的 view layout update）。
+        private val container = FrameLayout(context).apply {
+            addView(
+                imageView,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                    FrameLayout.LayoutParams.WRAP_CONTENT
+                )
+            )
+        }
+        private val fast = this@PointerService.fastOverlay
         private var solid = this@PointerService.solidCursor
         private var attached = false
         private var visible = false
+        private var posX = 0
+        private var posY = 0
 
         // 光标层每个 vsync 都重绘一次（旋转 0.01 度，肉眼不可见），配合高刷新率请求，
         // 屏幕刷新率就始终由光标层拉住，不会被全屏游戏的帧率拖低。只在光标显示时运行。
@@ -877,6 +911,13 @@ class PointerService : Service() {
             ticking = true
             Choreographer.getInstance().postFrameCallback(frameCallback)
         }
+
+        /** 只有快速模式且不是实心模式时窗口才铺满全屏 */
+        private fun fullScreen(): Boolean = fast && !solid
+
+        /** 全屏窗口的 alpha 是 0.79，光标自己补回去，看起来仍是 0.75 */
+        private fun targetAlpha(): Float =
+            if (fullScreen()) cursorAlpha(false) / FULL_WINDOW_ALPHA else cursorAlpha(solid)
 
         /** 实心模式移除 FLAG_NOT_TOUCHABLE，让窗口拦截光标区域的触摸 */
         private fun buildFlags(): Int {
@@ -902,17 +943,46 @@ class PointerService : Service() {
             y = 0
         }
 
+        private fun applyMode() {
+            params.flags = buildFlags()
+            if (fullScreen()) {
+                params.width = WindowManager.LayoutParams.MATCH_PARENT
+                params.height = WindowManager.LayoutParams.MATCH_PARENT
+                params.x = 0
+                params.y = 0
+                params.alpha = FULL_WINDOW_ALPHA
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    params.layoutInDisplayCutoutMode =
+                        WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    params.layoutInDisplayCutoutMode =
+                        WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                }
+                imageView.translationX = (posX + CURSOR_OFFSET_PX).toFloat()
+                imageView.translationY = (posY + CURSOR_OFFSET_PX).toFloat()
+            } else {
+                params.width = WindowManager.LayoutParams.WRAP_CONTENT
+                params.height = WindowManager.LayoutParams.WRAP_CONTENT
+                params.alpha = 1f
+                params.x = posX + CURSOR_OFFSET_PX
+                params.y = posY + CURSOR_OFFSET_PX
+                imageView.translationX = 0f
+                imageView.translationY = 0f
+            }
+        }
+
         override fun show() {
             if (!attached) {
                 try {
-                    windowManager.addView(imageView, params)
+                    applyMode()
+                    windowManager.addView(container, params)
                     attached = true
                 } catch (e: Exception) {
                     android.util.Log.e("PointerService", "Overlay addView failed", e)
                 }
             }
             visible = true
-            fade(imageView, cursorAlpha(solid))
+            fade(imageView, targetAlpha())
             startTicking()
         }
 
@@ -922,14 +992,21 @@ class PointerService : Service() {
         }
 
         override fun setPosition(x: Int, y: Int) {
+            posX = x
+            posY = y
             if (!attached) return
             // 与外接屏一致：固定偏移 4px，触摸点落在窗口之外
-            params.x = x + CURSOR_OFFSET_PX
-            params.y = y + CURSOR_OFFSET_PX
-            try {
-                windowManager.updateViewLayout(imageView, params)
-            } catch (e: Exception) {
-                e.printStackTrace()
+            if (fullScreen()) {
+                imageView.translationX = (x + CURSOR_OFFSET_PX).toFloat()
+                imageView.translationY = (y + CURSOR_OFFSET_PX).toFloat()
+            } else {
+                params.x = x + CURSOR_OFFSET_PX
+                params.y = y + CURSOR_OFFSET_PX
+                try {
+                    windowManager.updateViewLayout(container, params)
+                } catch (e: Exception) {
+                    e.printStackTrace()
+                }
             }
         }
 
@@ -946,20 +1023,20 @@ class PointerService : Service() {
             if (solid == enabled) return
             solid = enabled
             if (attached) {
-                params.flags = buildFlags()
+                applyMode()
                 try {
-                    windowManager.updateViewLayout(imageView, params)
+                    windowManager.updateViewLayout(container, params)
                 } catch (e: Exception) {
                     android.util.Log.e("PointerService", "Overlay update flags failed", e)
                 }
             }
-            if (visible) fade(imageView, cursorAlpha(solid))
+            if (visible) fade(imageView, targetAlpha())
         }
 
         override fun destroy() {
             if (attached) {
                 try {
-                    windowManager.removeView(imageView)
+                    windowManager.removeView(container)
                 } catch (e: Exception) {
                     // ignore
                 }
