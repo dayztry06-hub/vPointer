@@ -768,6 +768,11 @@ class PointerService : Service() {
             alpha = 0f
             pivotX = 0f
             pivotY = 0f
+            if (Build.VERSION.SDK_INT >= 35) {
+                // 全屏游戏（尤其加载画面）会把整块屏的刷新率压低，光标层只在屏幕刷新时才更新位置。
+                // 让光标层要求高刷新率，屏幕就不会被压低。
+                setRequestedFrameRate(View.REQUESTED_FRAME_RATE_CATEGORY_HIGH)
+            }
         }
     }
 
