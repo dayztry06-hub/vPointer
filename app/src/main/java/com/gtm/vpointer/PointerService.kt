@@ -15,6 +15,7 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.SystemClock
 import android.util.DisplayMetrics
+import android.view.Choreographer
 import android.view.Display
 import android.view.Gravity
 import android.view.Surface
@@ -806,6 +807,28 @@ class PointerService : Service() {
         private var attached = false
         private var visible = false
 
+        // 光标层每个 vsync 都重绘一次（旋转 0.01 度，肉眼不可见），配合高刷新率请求，
+        // 屏幕刷新率就始终由光标层拉住，不会被全屏游戏的帧率拖低。只在光标显示时运行。
+        private var ticking = false
+        private var tickOdd = false
+        private val frameCallback = object : Choreographer.FrameCallback {
+            override fun doFrame(frameTimeNanos: Long) {
+                if (!visible || !attached) {
+                    ticking = false
+                    return
+                }
+                tickOdd = !tickOdd
+                imageView.rotation = if (tickOdd) 0.01f else 0f
+                Choreographer.getInstance().postFrameCallback(this)
+            }
+        }
+
+        private fun startTicking() {
+            if (ticking) return
+            ticking = true
+            Choreographer.getInstance().postFrameCallback(frameCallback)
+        }
+
         /** 实心模式移除 FLAG_NOT_TOUCHABLE，让窗口拦截光标区域的触摸 */
         private fun buildFlags(): Int {
             var flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
@@ -841,6 +864,7 @@ class PointerService : Service() {
             }
             visible = true
             fade(imageView, cursorAlpha(solid))
+            startTicking()
         }
 
         override fun hide() {
