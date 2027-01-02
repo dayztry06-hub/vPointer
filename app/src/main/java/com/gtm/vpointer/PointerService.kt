@@ -108,16 +108,42 @@ class PointerService : Service() {
         return addr
     }
 
-    private class PointerPacket(val x: Int, val y: Int, val show: Int, val down: Int)
+    private class PointerPacket(val x: Int, val y: Int, val show: Int, val down: Int, val at: Long)
     private val pendingPointer = java.util.concurrent.atomic.AtomicReference<PointerPacket?>(null)
     private val mainHandler = Handler(Looper.getMainLooper())
+
+    // 每秒一行统计写入 logcat（标签 VPTR）：rx 收到的包数，applied 真正更新光标的次数，
+    // maxDelayMs 最新位置在主线程排队等了多久，maxApplyMs 一次光标更新占用主线程多久。
+    private val statRx = java.util.concurrent.atomic.AtomicInteger(0)
+    private var statApplied = 0
+    private var statMaxDelayMs = 0L
+    private var statMaxApplyMs = 0L
+    private var statLastLogMs = 0L
+
     private val pointerRunnable = Runnable {
         val p = pendingPointer.getAndSet(null)
-        if (p != null) handlePointer(p.x, p.y, p.show, p.down)
+        if (p != null) {
+            val t0 = SystemClock.elapsedRealtimeNanos()
+            val delayMs = (t0 - p.at) / 1000000L
+            handlePointer(p.x, p.y, p.show, p.down)
+            val applyMs = (SystemClock.elapsedRealtimeNanos() - t0) / 1000000L
+            statApplied++
+            if (delayMs > statMaxDelayMs) statMaxDelayMs = delayMs
+            if (applyMs > statMaxApplyMs) statMaxApplyMs = applyMs
+            val nowMs = t0 / 1000000L
+            if (nowMs - statLastLogMs >= 1000L) {
+                android.util.Log.i("VPTR", "rx=${statRx.getAndSet(0)} applied=$statApplied maxDelayMs=$statMaxDelayMs maxApplyMs=$statMaxApplyMs")
+                statApplied = 0
+                statMaxDelayMs = 0L
+                statMaxApplyMs = 0L
+                statLastLogMs = nowMs
+            }
+        }
     }
 
     private fun postPointer(x: Int, y: Int, show: Int, down: Int) {
-        val old = pendingPointer.getAndSet(PointerPacket(x, y, show, down))
+        statRx.incrementAndGet()
+        val old = pendingPointer.getAndSet(PointerPacket(x, y, show, down, SystemClock.elapsedRealtimeNanos()))
         if (old == null) mainHandler.post(pointerRunnable)
     }
     // 按本地 IP 缓存的发送 socket，避免每次创建
