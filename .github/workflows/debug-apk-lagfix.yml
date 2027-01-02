@@ -13,7 +13,7 @@ jobs:
           base64 -d > "$RUNNER_TEMP/p1.patch" <<'P1_END'
           RnJvbSAyZTkyNzdjMWExNDNhMDc1NTdhNzY5YjkzYjc1NWIwMzE5Y2IwMTg5IE1vbiBTZXAgMTcg
           MDA6MDA6MDAgMjAwMQpGcm9tOiBrcml0IDxrcml0QGxvY2FsPgpEYXRlOiBGcmksIDEgSmFuIDIw
-          MjcgMTc6Mzg6MzAgLTA2MDAKU3ViamVjdDogW1BBVENIIDEvMl0gZml4OiBjdXJzb3IgbGFnLCBu
+          MjcgMTc6Mzg6MzAgLTA2MDAKU3ViamVjdDogW1BBVENIIDEvM10gZml4OiBjdXJzb3IgbGFnLCBu
           byBuZXR3b3JrIGludGVyZmFjZSBzY2FuIG9yIGxvZ2dpbmcgcGVyCiBwYWNrZXQsIG1haW4gdGhy
           ZWFkIGtlZXBzIG9ubHkgdGhlIG5ld2VzdCBwb3NpdGlvbgoKLS0tCiAuLi4vamF2YS9jb20vZ3Rt
           L3Zwb2ludGVyL1BvaW50ZXJTZXJ2aWNlLmt0ICAgfCA1MiArKysrKysrKysrKystLS0tLS0tCiAx
@@ -141,7 +141,7 @@ jobs:
           base64 -d > "$RUNNER_TEMP/p2.patch" <<'P2_END'
           RnJvbSAzMDQ2MzkzYjcxNDU1ZDhkMDZlYmFlMDEyMzk5NWYzODczNDVlOWQ0IE1vbiBTZXAgMTcg
           MDA6MDA6MDAgMjAwMQpGcm9tOiBrcml0IDxrcml0QGxvY2FsPgpEYXRlOiBGcmksIDEgSmFuIDIw
-          MjcgMTg6MDA6MTEgLTA2MDAKU3ViamVjdDogW1BBVENIIDIvMl0gZml4OiBjdXJzb3IgbGF5ZXIg
+          MjcgMTg6MDA6MTEgLTA2MDAKU3ViamVjdDogW1BBVENIIDIvM10gZml4OiBjdXJzb3IgbGF5ZXIg
           YXNrcyBmb3IgYSBoaWdoIHJlZnJlc2ggcmF0ZSBzbyBhCiBmdWxsc2NyZWVuIGdhbWUgY2Fubm90
           IGRyYWcgdGhlIGRpc3BsYXkgZG93bgoKLS0tCiBhcHAvc3JjL21haW4vamF2YS9jb20vZ3RtL3Zw
           b2ludGVyL1BvaW50ZXJTZXJ2aWNlLmt0IHwgNSArKysrKwogMSBmaWxlIGNoYW5nZWQsIDUgaW5z
@@ -161,8 +161,53 @@ jobs:
           UkFURV9DQVRFR09SWV9ISUdIKQorICAgICAgICAgICAgfQogICAgICAgICB9CiAgICAgfQogCi0t
           IAoyLjQzLjAKCg==
           P2_END
-          git -c user.name=ci -c user.email=ci@example.com am "$RUNNER_TEMP/p1.patch" "$RUNNER_TEMP/p2.patch"
-          git log --oneline -3
+          base64 -d > "$RUNNER_TEMP/p3.patch" <<'P3_END'
+          RnJvbSAxZDI3Yjk0OTJhNmFiNThmMGE3MjIxOTgyMTJjMDVhNzNhOTcxODI0IE1vbiBTZXAgMTcg
+          MDA6MDA6MDAgMjAwMQpGcm9tOiBrcml0IDxrcml0QGxvY2FsPgpEYXRlOiBGcmksIDEgSmFuIDIw
+          MjcgMTg6MTM6MzMgLTA2MDAKU3ViamVjdDogW1BBVENIIDMvM10gZml4OiBjdXJzb3IgbGF5ZXIg
+          cmVkcmF3cyBldmVyeSB2c3luYyB3aGlsZSBzaG93biBzbyB0aGUKIGRpc3BsYXkgcmVmcmVzaCBm
+          b2xsb3dzIHRoZSBjdXJzb3IsIG5vdCB0aGUgZ2FtZQoKLS0tCiAuLi4vamF2YS9jb20vZ3RtL3Zw
+          b2ludGVyL1BvaW50ZXJTZXJ2aWNlLmt0ICAgfCAyNCArKysrKysrKysrKysrKysrKysrCiAxIGZp
+          bGUgY2hhbmdlZCwgMjQgaW5zZXJ0aW9ucygrKQoKZGlmZiAtLWdpdCBhL2FwcC9zcmMvbWFpbi9q
+          YXZhL2NvbS9ndG0vdnBvaW50ZXIvUG9pbnRlclNlcnZpY2Uua3QgYi9hcHAvc3JjL21haW4vamF2
+          YS9jb20vZ3RtL3Zwb2ludGVyL1BvaW50ZXJTZXJ2aWNlLmt0CmluZGV4IDk4ZTFhOGEuLmI3ZjNi
+          NWIgMTAwNjQ0Ci0tLSBhL2FwcC9zcmMvbWFpbi9qYXZhL2NvbS9ndG0vdnBvaW50ZXIvUG9pbnRl
+          clNlcnZpY2Uua3QKKysrIGIvYXBwL3NyYy9tYWluL2phdmEvY29tL2d0bS92cG9pbnRlci9Qb2lu
+          dGVyU2VydmljZS5rdApAQCAtMTUsNiArMTUsNyBAQCBpbXBvcnQgYW5kcm9pZC5vcy5JQmluZGVy
+          CiBpbXBvcnQgYW5kcm9pZC5vcy5Mb29wZXIKIGltcG9ydCBhbmRyb2lkLm9zLlN5c3RlbUNsb2Nr
+          CiBpbXBvcnQgYW5kcm9pZC51dGlsLkRpc3BsYXlNZXRyaWNzCitpbXBvcnQgYW5kcm9pZC52aWV3
+          LkNob3Jlb2dyYXBoZXIKIGltcG9ydCBhbmRyb2lkLnZpZXcuRGlzcGxheQogaW1wb3J0IGFuZHJv
+          aWQudmlldy5HcmF2aXR5CiBpbXBvcnQgYW5kcm9pZC52aWV3LlN1cmZhY2UKQEAgLTgwNiw2ICs4
+          MDcsMjggQEAgY2xhc3MgUG9pbnRlclNlcnZpY2UgOiBTZXJ2aWNlKCkgewogICAgICAgICBwcml2
+          YXRlIHZhciBhdHRhY2hlZCA9IGZhbHNlCiAgICAgICAgIHByaXZhdGUgdmFyIHZpc2libGUgPSBm
+          YWxzZQogCisgICAgICAgIC8vIOWFieagh+Wxguavj+S4qiB2c3luYyDpg73ph43nu5jkuIDmrKHv
+          vIjml4vovawgMC4wMSDluqbvvIzogonnnLzkuI3lj6/op4HvvInvvIzphY3lkIjpq5jliLfmlrDn
+          jofor7fmsYLvvIwKKyAgICAgICAgLy8g5bGP5bmV5Yi35paw546H5bCx5aeL57uI55Sx5YWJ5qCH
+          5bGC5ouJ5L2P77yM5LiN5Lya6KKr5YWo5bGP5ri45oiP55qE5bin546H5ouW5L2O44CC5Y+q5Zyo
+          5YWJ5qCH5pi+56S65pe26L+Q6KGM44CCCisgICAgICAgIHByaXZhdGUgdmFyIHRpY2tpbmcgPSBm
+          YWxzZQorICAgICAgICBwcml2YXRlIHZhciB0aWNrT2RkID0gZmFsc2UKKyAgICAgICAgcHJpdmF0
+          ZSB2YWwgZnJhbWVDYWxsYmFjayA9IG9iamVjdCA6IENob3Jlb2dyYXBoZXIuRnJhbWVDYWxsYmFj
+          ayB7CisgICAgICAgICAgICBvdmVycmlkZSBmdW4gZG9GcmFtZShmcmFtZVRpbWVOYW5vczogTG9u
+          ZykgeworICAgICAgICAgICAgICAgIGlmICghdmlzaWJsZSB8fCAhYXR0YWNoZWQpIHsKKyAgICAg
+          ICAgICAgICAgICAgICAgdGlja2luZyA9IGZhbHNlCisgICAgICAgICAgICAgICAgICAgIHJldHVy
+          bgorICAgICAgICAgICAgICAgIH0KKyAgICAgICAgICAgICAgICB0aWNrT2RkID0gIXRpY2tPZGQK
+          KyAgICAgICAgICAgICAgICBpbWFnZVZpZXcucm90YXRpb24gPSBpZiAodGlja09kZCkgMC4wMWYg
+          ZWxzZSAwZgorICAgICAgICAgICAgICAgIENob3Jlb2dyYXBoZXIuZ2V0SW5zdGFuY2UoKS5wb3N0
+          RnJhbWVDYWxsYmFjayh0aGlzKQorICAgICAgICAgICAgfQorICAgICAgICB9CisKKyAgICAgICAg
+          cHJpdmF0ZSBmdW4gc3RhcnRUaWNraW5nKCkgeworICAgICAgICAgICAgaWYgKHRpY2tpbmcpIHJl
+          dHVybgorICAgICAgICAgICAgdGlja2luZyA9IHRydWUKKyAgICAgICAgICAgIENob3Jlb2dyYXBo
+          ZXIuZ2V0SW5zdGFuY2UoKS5wb3N0RnJhbWVDYWxsYmFjayhmcmFtZUNhbGxiYWNrKQorICAgICAg
+          ICB9CisKICAgICAgICAgLyoqIOWunuW/g+aooeW8j+enu+mZpCBGTEFHX05PVF9UT1VDSEFCTEXv
+          vIzorqnnqpflj6Pmi6bmiKrlhYnmoIfljLrln5/nmoTop6bmkbggKi8KICAgICAgICAgcHJpdmF0
+          ZSBmdW4gYnVpbGRGbGFncygpOiBJbnQgewogICAgICAgICAgICAgdmFyIGZsYWdzID0gV2luZG93
+          TWFuYWdlci5MYXlvdXRQYXJhbXMuRkxBR19OT1RfRk9DVVNBQkxFIG9yCkBAIC04NDEsNiArODY0
+          LDcgQEAgY2xhc3MgUG9pbnRlclNlcnZpY2UgOiBTZXJ2aWNlKCkgewogICAgICAgICAgICAgfQog
+          ICAgICAgICAgICAgdmlzaWJsZSA9IHRydWUKICAgICAgICAgICAgIGZhZGUoaW1hZ2VWaWV3LCBj
+          dXJzb3JBbHBoYShzb2xpZCkpCisgICAgICAgICAgICBzdGFydFRpY2tpbmcoKQogICAgICAgICB9
+          CiAKICAgICAgICAgb3ZlcnJpZGUgZnVuIGhpZGUoKSB7Ci0tIAoyLjQzLjAKCg==
+          P3_END
+          git -c user.name=ci -c user.email=ci@example.com am "$RUNNER_TEMP/p1.patch" "$RUNNER_TEMP/p2.patch" "$RUNNER_TEMP/p3.patch"
+          git log --oneline -4
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
